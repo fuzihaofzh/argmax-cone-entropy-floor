@@ -5,7 +5,7 @@ The full paper, including the appendix, is in [`paper/argmax_cone_entropy_floor_
 
 ## Interactive 3D view
 
-[![Interactive 3D view of Figure 1](docs/preview.png)](https://fuzihaofzh.github.io/argmax-cone-entropy-floor/)
+[![Rotating 3D view of Figure 1](docs/rotate.gif)](https://fuzihaofzh.github.io/argmax-cone-entropy-floor/)
 
 **[Open the interactive view](https://fuzihaofzh.github.io/argmax-cone-entropy-floor/)** to rotate and zoom
 the two cells of Figure 1 in your browser (drag to rotate, scroll to zoom, double-click to reset).

@@ -164,6 +164,7 @@ function redraw() { if (queued) return; queued = true; requestAnimationFrame(() 
 await Promise.all([makeView('close'), makeView('distant')]);
 window.addEventListener('resize', redraw);
 redraw();
+window.VIEW = { state, redraw, renderNow: () => views.forEach(r => r()) };
 window.READY = true;
 </script>
 </body>
