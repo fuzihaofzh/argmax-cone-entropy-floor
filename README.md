@@ -8,7 +8,7 @@ The full paper, including the appendix, is in [`paper/argmax_cone_entropy_floor_
 [![Rotating 3D view of Figure 1](docs/rotate.gif)](https://fuzihaofzh.github.io/argmax-cone-entropy-floor/)
 
 **[Open the interactive view](https://fuzihaofzh.github.io/argmax-cone-entropy-floor/)** to rotate and zoom
-the two cells of Figure 1 in your browser (drag to rotate, scroll to zoom, double-click to reset).
+the argmax cones of Figure 1 in your browser (drag to rotate, scroll to zoom, double-click to reset).
 
 ## Idea
 

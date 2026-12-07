@@ -31,16 +31,18 @@
 <body>
 <header>
   <h1>Argmax Cone Geometry Predicts the Entropy Floor of Language Model Tokens</h1>
-  <p>Interactive version of Figure 1. The cube is split into convex cells, one per token. The model predicts token
-     <i>t</i> exactly when the hidden state falls in its cell (blue). The red cell belongs to its nearest competitor
-     <i>j</i>, and the purple face is the face the two cells share. The arrow <i>g</i>* is the distance from
-     <i>w<sub>t</sub></i> to this face: it sets how far the logit of <i>t</i> can rise above <i>j</i>, and hence the
-     lowest entropy the model can reach when it predicts <i>t</i>.</p>
+  <p>Interactive version of Figure 1. The readout splits the hidden-state space into argmax cones, one per token,
+     and the model predicts token <i>t</i> exactly when the hidden state falls in its cone. All cones meet at the
+     origin <i>0</i>, like the segments of a fruit. The sphere is the fixed hidden-state norm <i>r</i>: each cone
+     cuts a convex patch out of it. The blue cone belongs to token <i>t</i>, the red cone to its nearest competitor
+     <i>j</i>, and the purple face is the flat face the two cones share. The arrow <i>g</i>* is the margin between
+     them: it sets how far the logit of <i>t</i> can rise above <i>j</i>, and hence the lowest entropy the model can
+     reach when it predicts <i>t</i>.</p>
   <p><b>Drag</b> to rotate, <b>scroll</b> or pinch to zoom, <b>double-click</b> to reset. The two views rotate together.</p>
-  <p class="legend"><span><i class="sw" style="background:#3a78ad"></i>token <i>t</i></span>
-     <span><i class="sw" style="background:#c85a48"></i>nearest competitor <i>j</i></span>
+  <p class="legend"><span><i class="sw" style="background:#3a78ad"></i>cone of token <i>t</i></span>
+     <span><i class="sw" style="background:#c85a48"></i>cone of nearest competitor <i>j</i></span>
      <span><i class="sw" style="background:#7b4f9e"></i>shared face</span>
-     <span>dashed: edges of the other cells</span></p>
+     <span>grey: boundaries of the other cones on the sphere (dashed at the back)</span></p>
 </header>
 <div class="row">
   <div class="panel"><h2>Close competitor</h2><div class="view" id="close"></div>
@@ -49,94 +51,38 @@
     <div class="cap" style="color:#28688d">large margin &rarr; low entropy</div></div>
 </div>
 <footer>Code and paper: <a href="https://github.com/fuzihaofzh/argmax-cone-entropy-floor">github.com/fuzihaofzh/argmax-cone-entropy-floor</a>.
-The cells are a 3D Voronoi diagram of hand-placed points, used only as an illustration.</footer>
+The cones come from about 30 unit-norm rows placed by hand in 3D, used only as an illustration.</footer>
 
 <script type="module">
 import * as THREE from 'three';
 import { SVGRenderer } from 'three/addons/renderers/SVGRenderer.js';
+import { buildScene, mergeFills } from './sphere_core.js';
 
-const BLUE = 0x3a78ad, RED = 0xc85a48, GREY = 0x8e98a2, PURPLE = 0x7b4f9e, INK = 0x1f2a33;
-const C = new THREE.Vector3(0.5, 0.5, 0.5), V = a => new THREE.Vector3(...a);
-const HOME = new THREE.Spherical().setFromVector3(new THREE.Vector3(-1.5, 1.35, 3.55));
-HOME.radius *= 1.22;
+const HOME = new THREE.Spherical().setFromVector3(new THREE.Vector3(-1.7, 1.0, 4.0));
+HOME.radius *= 1.12;
 const state = { theta: HOME.theta, phi: HOME.phi, radius: HOME.radius };
 const views = [];
 
-function polyMesh(verts, mat) {
-  const vs = verts.map(V), pos = [];
-  for (let k = 1; k + 1 < vs.length; k++) pos.push(...vs[0].toArray(), ...vs[k].toArray(), ...vs[k + 1].toArray());
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals(); return new THREE.Mesh(g, mat);
-}
-function seg(a, b, mat, order) {
-  const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(a), V(b)]), mat);
-  if (mat.isLineDashedMaterial) l.computeLineDistances(); l.renderOrder = order; return l;
-}
-
 async function makeView(id) {
-  const D = await (await fetch(`cells_${id}.json`)).json();
+  const D = await (await fetch(`sphere_${id}.json`)).json();
   const el = document.getElementById(id);
-  const renderer = new SVGRenderer(); renderer.setQuality('high');
+  const renderer = new SVGRenderer(); renderer.setQuality('high'); renderer.overdraw = 0;
   el.appendChild(renderer.domElement);
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(21, 1, 0.1, 50);
-  scene.add(new THREE.AmbientLight(0xffffff, 0.85));
-  const light = new THREE.DirectionalLight(0xffffff, 1.0); scene.add(light);
-  for (const [a, b] of D.edges)
-    scene.add(seg(a, b, new THREE.LineDashedMaterial({color: GREY, linewidth: 0.9, dashSize: 4, gapSize: 3, transparent: true, opacity: 0.6}), 1));
-  const cube = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
-    new THREE.LineBasicMaterial({color: 0x56616b, linewidth: 1.6}));
-  cube.position.copy(C); scene.add(cube);
-  // highlighted cells: per-face meshes, front edges solid, back edges dashed (updated every frame)
-  const cells = [];
-  for (const [F, color, op] of [[D.jf, RED, 0.28], [D.tf, BLUE, 0.32]]) {
-    const faces = F.faces.map(f => { const m = polyMesh(f.verts, new THREE.MeshLambertMaterial({color, transparent: true,
-      opacity: op, side: THREE.DoubleSide, depthWrite: false})); m.renderOrder = 2; scene.add(m); return {f, m}; });
-    const edges = F.edges.map(e => {
-      const solid = seg(e.a, e.b, new THREE.LineBasicMaterial({color, linewidth: 1.7}), 6);
-      const dashed = seg(e.a, e.b, new THREE.LineDashedMaterial({color, linewidth: 1.0, dashSize: 3, gapSize: 2.5, transparent: true, opacity: 0.6}), 1);
-      scene.add(solid, dashed); return {e, solid, dashed};
-    });
-    cells.push({faces, edges, op});
-  }
-  const shared = polyMesh(D.shared, new THREE.MeshBasicMaterial({color: PURPLE, transparent: true, opacity: 0.55,
-    side: THREE.DoubleSide, depthWrite: false})); shared.renderOrder = 7; scene.add(shared);
-  const ring = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(D.shared.map(V)),
-    new THREE.LineBasicMaterial({color: 0x4a2a66, linewidth: 2.4})); ring.renderOrder = 8; scene.add(ring);
-  for (const [p, c] of [[D.t.seed, BLUE], [D.j.seed, RED]]) {
-    const s = new THREE.Mesh(new THREE.SphereGeometry(0.018, 20, 12), new THREE.MeshBasicMaterial({color: c}));
-    s.position.copy(V(p)); s.renderOrder = 10; scene.add(s);
-  }
-  const A = V(D.t.seed), B = V(D.mid), dir = B.clone().sub(A), len = dir.length(); dir.normalize();
-  const hl = Math.min(0.045, len * 0.3), hw = hl * 0.75;
-  scene.add(seg(A.clone().addScaledVector(dir, hl * 0.9).toArray(), B.clone().addScaledVector(dir, -hl * 0.9).toArray(),
-    new THREE.LineBasicMaterial({color: INK, linewidth: 2.2}), 11));
-  for (const [tip, d] of [[B, dir], [A, dir.clone().negate()]]) {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(hw / 2, hl, 16), new THREE.MeshBasicMaterial({color: INK}));
-    cone.position.copy(tip.clone().addScaledVector(d, -hl / 2));
-    cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); cone.renderOrder = 11; scene.add(cone);
-  }
-  const labels = [[D.t.seed, '<span style="color:#1f5a8a">w<sub>t</sub></span>', [-14, 14]],
-                  [D.j.seed, '<span style="color:#a8432f">w<sub>j</sub></span>', [14, 14]],
-                  [A.clone().add(B).multiplyScalar(0.5).toArray(), '<span style="color:#1f2a33">g<sup>*</sup></span>', [-6, -16]]]
-    .map(([p, html, off]) => { const d = document.createElement('div'); d.className = 'lab'; d.innerHTML = html;
-      el.appendChild(d); return {p: V(p), d, off}; });
-
+  const camera = new THREE.PerspectiveCamera(31, 1, 0.1, 50);
+  const {scene, update, anchors} = buildScene(THREE, D);
+  const labels = [['t', '<span style="color:#1f5a8a">w<sub>t</sub></span>', [-14, 16]],
+                  ['j', '<span style="color:#a8432f">w<sub>j</sub></span>', [16, 14]],
+                  ['g', '<span style="color:#1f2a33">g<sup>*</sup></span>', [-4, -16]],
+                  ['o', '<span style="color:#1f2a33">0</span>', [10, 14]]]
+    .map(([k, html, off]) => { const d = document.createElement('div'); d.className = 'lab'; d.innerHTML = html;
+      el.appendChild(d); return {p: anchors[k], d, off}; });
   function render() {
     const w = el.clientWidth, h = el.clientHeight;
     renderer.setSize(w, h);
-    const s = new THREE.Spherical(state.radius, state.phi, state.theta);
-    camera.position.copy(C).add(new THREE.Vector3().setFromSpherical(s)); camera.lookAt(C);
-    light.position.copy(camera.position).add(new THREE.Vector3(-2, 3, -1));
-    const cam = camera.position;
-    for (const cell of cells) {
-      const front = cell.faces.map(({f}) => V(f.normal).dot(cam.clone().sub(V(f.center))) > 0);
-      cell.faces.forEach(({m}, i) => { m.material.opacity = front[i] ? cell.op : cell.op * 0.6; });
-      for (const {e, solid, dashed} of cell.edges) {
-        const vis = front[e.faces[0]] || front[e.faces[1]]; solid.visible = vis; dashed.visible = !vis;
-      }
-    }
+    camera.position.setFromSpherical(new THREE.Spherical(state.radius, state.phi, state.theta)); camera.lookAt(0, 0, 0);
+    update(camera);
     renderer.render(scene, camera);
+    mergeFills(renderer.domElement);
     for (const {p, d, off} of labels) {
       const v = p.clone().project(camera);
       d.style.left = ((v.x + 1) / 2 * w + off[0] * w / 500) + 'px';
@@ -145,7 +91,6 @@ async function makeView(id) {
     }
   }
   views.push(render);
-  // interaction: drag to rotate, wheel to zoom, double-click to reset (shared by both views)
   let drag = null;
   el.addEventListener('pointerdown', e => { drag = {x: e.clientX, y: e.clientY}; el.setPointerCapture(e.pointerId); });
   el.addEventListener('pointermove', e => {
@@ -156,7 +101,7 @@ async function makeView(id) {
   });
   el.addEventListener('pointerup', () => { drag = null; });
   el.addEventListener('wheel', e => { e.preventDefault();
-    state.radius = Math.min(9, Math.max(2.2, state.radius * Math.exp(e.deltaY * 0.001))); redraw(); }, {passive: false});
+    state.radius = Math.min(12, Math.max(2.2, state.radius * Math.exp(e.deltaY * 0.001))); redraw(); }, {passive: false});
   el.addEventListener('dblclick', () => { Object.assign(state, {theta: HOME.theta, phi: HOME.phi, radius: HOME.radius}); redraw(); });
 }
 let queued = false;
