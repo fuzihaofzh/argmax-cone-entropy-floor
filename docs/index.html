@@ -16,7 +16,7 @@
           cursor: grab; touch-action: none; overflow: hidden; }
   .view:active { cursor: grabbing; }
   .view svg { width: 100%; height: 100%; display: block; }
-  .lab { position: absolute; transform: translate(-50%, -50%); font: italic 20px "Times New Roman", Times, serif;
+  .lab { position: absolute; transform: translate(-50%, -50%); text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; font: italic 26px "Times New Roman", Times, serif;
          pointer-events: none; white-space: nowrap; }
   .cap { font-size: 16px; margin-top: 4px; }
   .legend span { display: inline-block; margin: 0 10px; font-size: 14px; }
@@ -42,7 +42,7 @@
   <p class="legend"><span><i class="sw" style="background:#3a78ad"></i>cone of token <i>t</i></span>
      <span><i class="sw" style="background:#c85a48"></i>cone of nearest competitor <i>j</i></span>
      <span><i class="sw" style="background:#7b4f9e"></i>shared face</span>
-     <span>grey: boundaries of the other cones on the sphere (dashed at the back)</span></p>
+     <span>grey: the other cones (their edges on the sphere, and dashed rays to the origin)</span></p>
 </header>
 <div class="row">
   <div class="panel"><h2>Close competitor</h2><div class="view" id="close"></div>
@@ -51,7 +51,7 @@
     <div class="cap" style="color:#28688d">large margin &rarr; low entropy</div></div>
 </div>
 <footer>Code and paper: <a href="https://github.com/fuzihaofzh/argmax-cone-entropy-floor">github.com/fuzihaofzh/argmax-cone-entropy-floor</a>.
-The cones come from about 30 unit-norm rows placed by hand in 3D, used only as an illustration.</footer>
+The cones come from about 60 unit-norm rows placed by hand in 3D, used only as an illustration.</footer>
 
 <script type="module">
 import * as THREE from 'three';
@@ -70,9 +70,9 @@ async function makeView(id) {
   el.appendChild(renderer.domElement);
   const camera = new THREE.PerspectiveCamera(31, 1, 0.1, 50);
   const {scene, update, anchors} = buildScene(THREE, D);
-  const labels = [['t', '<span style="color:#1f5a8a">w<sub>t</sub></span>', [-14, 16]],
-                  ['j', '<span style="color:#a8432f">w<sub>j</sub></span>', [16, 14]],
-                  ['g', '<span style="color:#1f2a33">g<sup>*</sup></span>', [-4, -16]],
+  const labels = [['t', '<span style="color:#1f5a8a">w<sub>t</sub></span>', [-30, 14]],
+                  ['j', '<span style="color:#a8432f">w<sub>j</sub></span>', [24, 12]],
+                  ['g', '<span style="color:#1f2a33">g<sup>*</sup></span>', [-8, -22]],
                   ['o', '<span style="color:#1f2a33">0</span>', [10, 14]]]
     .map(([k, html, off]) => { const d = document.createElement('div'); d.className = 'lab'; d.innerHTML = html;
       el.appendChild(d); return {p: anchors[k], d, off}; });
@@ -87,7 +87,7 @@ async function makeView(id) {
       const v = p.clone().project(camera);
       d.style.left = ((v.x + 1) / 2 * w + off[0] * w / 500) + 'px';
       d.style.top = ((1 - v.y) / 2 * h + off[1] * w / 500) + 'px';
-      d.style.fontSize = Math.max(14, 20 * w / 500) + 'px';
+      d.style.fontSize = Math.max(18, 27 * w / 500) + 'px';
     }
   }
   views.push(render);

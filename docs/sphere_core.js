@@ -36,6 +36,10 @@ export function buildScene(THREE, D, opts = {}) {
     }
   }
 
+  // every cone edge also runs to the origin: faint dashed rays from all vertices on the sphere
+  if (opts.rays !== false) for (const v of VX)
+    line([O, v], new THREE.LineDashedMaterial({color: GREY, linewidth: 0.7, dashSize: 2.5, gapSize: 2.5, transparent: true, opacity: 0.45}), 1);
+
   // highlighted wedges: curved outer patch + flat side faces through the origin + rays and arcs as edges
   function wedge(C, color, opOuter, opSide, base) {
     const reg = C.region.map(i => VX[i]);
