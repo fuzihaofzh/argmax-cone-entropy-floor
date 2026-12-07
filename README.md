@@ -10,13 +10,25 @@ The full paper, including the appendix, is in [`paper/argmax_cone_entropy_floor_
 **[Open the interactive view](https://fuzihaofzh.github.io/argmax-cone-entropy-floor/)** to rotate and zoom
 the argmax cones of Figure 1 in your browser (drag to rotate, scroll to zoom, double-click to reset).
 
+## Motivation
+
+A language model predicts each token from a softmax distribution, and the entropy
+of this distribution measures how confident the prediction is. The same token can
+be predicted with very different entropies in different contexts. What determines
+this entropy? The context only chooses where the final hidden state lies, while
+the unembedding matrix fixes the entropy at every final hidden state. The question
+is therefore how the unembedding matrix lays out the entropy over the space of
+final hidden states, and how low it lets the entropy of each token go.
+
 ## Idea
 
-A language model predicts token `t` exactly when its hidden state falls in the
+A language model predicts token `t` exactly when its final hidden state falls in the
 argmax cone of `t`, the set of hidden states at which `t` has the largest logit.
 The lowest entropy the model can reach while predicting `t` (the entropy floor)
+(at a fixed hidden-state norm `r`)
 is set by the largest margin `g*_t` by which the logit of `t` can exceed all other
-logits inside the cone. This margin depends only on the unembedding matrix:
+logits inside the cone. This margin is reached at the point of the cone farthest
+from the neighboring cones. This margin depends only on the unembedding matrix:
 
     g*_t = r * d_t,   d_t = distance from the origin to conv{w_t - w_j : j != t}
 

@@ -31,8 +31,14 @@
 <body>
 <header>
   <h1>Argmax Cone Geometry Predicts the Entropy Floor of Language Model Tokens</h1>
-  <p>Interactive version of Figure 1. The readout splits the hidden-state space into argmax cones, one per token,
-     and the model predicts token <i>t</i> exactly when the hidden state falls in its cone. All cones meet at the
+  <p><b>Why this matters.</b> A language model predicts each token from a softmax distribution, and the entropy of
+     this distribution measures how confident the prediction is. The same token can be predicted with very different
+     entropies in different contexts. What determines this entropy? The context only chooses where the final hidden
+     state lies, while the unembedding matrix fixes the entropy at every final hidden state. The paper shows that the
+     final hidden states giving a token the largest logit form a convex cone, and that the shape of this cone sets the
+     lowest entropy the token can reach.</p>
+  <p>Interactive version of Figure 1. The unembedding matrix splits the hidden-state space into argmax cones, one per token,
+     and the model predicts token <i>t</i> exactly when the final hidden state falls in its cone. All cones meet at the
      origin <i>0</i>, like the segments of a fruit. The sphere is the fixed hidden-state norm <i>r</i>: each cone
      cuts a convex patch out of it. The blue cone belongs to token <i>t</i>, the red cone to its nearest competitor
      <i>j</i>, and the purple face is the flat face the two cones share. The arrow <i>g</i>* is the margin between
