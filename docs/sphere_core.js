@@ -37,8 +37,12 @@ export function buildScene(THREE, D, opts = {}) {
   }
 
   // every cone edge also runs to the origin: faint dashed rays from all vertices on the sphere
-  if (opts.rays !== false) for (const v of VX)
+  const OUT = opts.out ?? 1.45, GOUT = opts.greyOut ?? 1.3;
+  const ext = [];   // parts outside the sphere, drawn later as SVG paths with smooth fading gradients
+  if (opts.rays !== false) for (const v of VX) {
     line([O, v], new THREE.LineDashedMaterial({color: GREY, linewidth: 0.7, dashSize: 2.5, gapSize: 2.5, transparent: true, opacity: 0.45}), 1);
+    ext.push({kind: 'line', a: v, b: v.clone().multiplyScalar(GOUT), color: GREY, op: 0.45, width: 0.7, dash: '2.5,2.5', layer: 0});
+  }
 
   // highlighted wedges: curved outer patch + flat side faces through the origin + rays and arcs as edges
   function wedge(C, color, opOuter, opSide, base) {
@@ -61,6 +65,8 @@ export function buildScene(THREE, D, opts = {}) {
       tri(side, new THREE.MeshBasicMaterial({color, transparent: true, opacity: opSide + e * 1e-3, side: THREE.DoubleSide, depthWrite: false}), base);
       line(pts, new THREE.LineBasicMaterial({color, linewidth: 1.8}), 7);
       line([O, reg[e]], new THREE.LineBasicMaterial({color, linewidth: 1.2, transparent: true, opacity: 0.9}), 6);
+      ext.push({kind: 'face', arc: pts, color, op: opSide * 1.6, layer: base});
+      ext.push({kind: 'line', a: reg[e], b: reg[e].clone().multiplyScalar(OUT), color, op: 0.9, width: 1.2, layer: base + 0.5});
     }
   }
   wedge(D.j, RED, 0.30, 0.18, 2.0);
@@ -71,6 +77,9 @@ export function buildScene(THREE, D, opts = {}) {
   for (let k = 0; k < 16; k++) sec.push(O, sp[k], sp[k + 1]);
   tri(sec, new THREE.MeshBasicMaterial({color: PURPLE, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false}), 5.5);
   line([O, ...sp, O], new THREE.LineBasicMaterial({color: 0x4a2a66, linewidth: 2.2}), 8);
+  ext.push({kind: 'face', arc: sp, color: PURPLE, op: 0.5, layer: 8});
+  for (const v of [s1, s2]) ext.push({kind: 'line', a: v, b: v.clone().multiplyScalar(OUT), color: 0x4a2a66, op: 0.9, width: 1.8, layer: 9});
+
 
   // origin, seeds, and g*: from w_t to the shared face
   const dot = (p, c, r) => { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 12), new THREE.MeshBasicMaterial({color: c}));
@@ -95,7 +104,38 @@ export function buildScene(THREE, D, opts = {}) {
     light.position.copy(cam).add(new THREE.Vector3(-2, 3, 1));
   }
   const anchors = {t: A, j: V(D.j.seed), g: A.clone().add(B).multiplyScalar(0.5), o: O};
-  return {scene, update, anchors};
+  // Draw the parts outside the sphere into the rendered SVG so that each face and ray fades out smoothly.
+  // Gradients with transparency are dropped by some PDF viewers, so the fade is built from NEST nested copies
+  // that all start at the sphere and end at evenly spaced radii, each with the same small constant opacity:
+  // the stacked opacity then falls off smoothly towards the outer end, using only plain alpha.
+  function decorate(svg, camera, w, h, prefix = 'g', NEST = 28) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const P = v => { const q = v.clone().project(camera); return [q.x * w / 2, -q.y * h / 2]; };
+    const hex = c => '#' + c.toString(16).padStart(6, '0');
+    const fmt = q => q[0].toFixed(2) + ',' + q[1].toFixed(2);
+    const els = [];
+    for (const x of ext.slice().sort((a, b) => a.layer - b.layer)) {
+      const a = 1 - Math.pow(1 - x.op, 1 / NEST);
+      for (let k = 1; k <= NEST; k++) {
+        const r = k / NEST, el = document.createElementNS(NS, 'path');
+        if (x.kind === 'face') {
+          const R = 1 + (OUT - 1) * r;
+          const inner = x.arc.map(P), outer = x.arc.map(v => P(v.clone().multiplyScalar(R))).reverse();
+          el.setAttribute('d', 'M' + [...inner, ...outer].map(fmt).join('L') + 'Z');
+          el.setAttribute('style', `fill:${hex(x.color)};fill-opacity:${a.toFixed(4)};stroke:none`);
+        } else {
+          const b = x.a.clone().lerp(x.b, r);
+          el.setAttribute('d', `M${fmt(P(x.a))}L${fmt(P(b))}`);
+          el.setAttribute('style', `fill:none;stroke:${hex(x.color)};stroke-opacity:${a.toFixed(4)};stroke-width:${x.width};stroke-linecap:butt` + (x.dash ? `;stroke-dasharray:${x.dash}` : ''));
+        }
+        els.push(el);
+      }
+    }
+    // behind the sphere's own drawing: insert right after the silhouette disc (the first element)
+    const anchor = svg.children[1] || null;
+    for (const el of els) svg.insertBefore(el, anchor);
+  }
+  return {scene, update, anchors, decorate};
 }
 
 // SVGRenderer draws every triangle as its own <path>; anti-aliasing then leaves hairline seams. Merge runs of
